@@ -1,4 +1,5 @@
 import logging
+from telegram import Update
 from telegram.ext import Application, MessageHandler, filters, PicklePersistence
 from config import TOKEN, PERSISTENCE_FILE
 from handlers import get_handlers
@@ -35,9 +36,14 @@ bot_app = setup_bot()
 @flask_app.route('/webhook', methods=['POST'])
 def webhook():
     """Обработчик вебхука от Telegram"""
-    update = Update.de_json(request.get_json(), bot_app.bot)
-    bot_app.process_update(update)
-    return "OK", 200
+    try:
+        update = Update.de_json(request.get_json(), bot_app.bot)
+        bot_app.process_update(update)
+        logger.info("Обработано обновление")
+        return "OK", 200
+    except Exception as e:
+        logger.error(f"Ошибка обработки вебхука: {e}")
+        return "Error", 500
 
 @flask_app.route('/')
 def health_check():
@@ -47,10 +53,14 @@ def health_check():
 def set_webhook():
     """Устанавливает вебхук при запуске"""
     from telegram import Bot
-    bot = Bot(TOKEN)
-    webhook_url = f"https://{os.getenv('RENDER_EXTERNAL_URL')}/webhook"
-    bot.set_webhook(webhook_url)
-    logger.info(f"Webhook установлен на {webhook_url}")
+    try:
+        bot = Bot(TOKEN)
+        webhook_url = f"https://{os.getenv('RENDER_EXTERNAL_URL')}/webhook"
+        result = bot.set_webhook(webhook_url)
+        logger.info(f"Webhook установлен на {webhook_url}. Результат: {result}")
+    except Exception as e:
+        logger.error(f"Ошибка установки вебхука: {e}")
+        raise
 
 if __name__ == "__main__":
     # Установка вебхука (только при первом запуске)
