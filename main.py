@@ -1,29 +1,35 @@
 import logging
-from telegram.ext import Application, MessageHandler, filters, PicklePersistence
-from config import TOKEN, PERSISTENCE_FILE
-from handlers import get_handlers
+from telegram.ext import Application, PicklePersistence
+from flask import Flask
+import threading
+import os
 
 # Настройка логирования
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO
-)
+logging.basicConfig(format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def main():
-    """Запуск бота с сохранением настроек"""
-    persistence = PicklePersistence(filepath=PERSISTENCE_FILE)
-    app = Application.builder().token(TOKEN).persistence(persistence).build()
+# Инициализация Flask
+flask_app = Flask(__name__)
 
-    # Регистрация обработчиков
-    for handler in get_handlers():
-        app.add_handler(handler)
+@flask_app.route('/')
+def home():
+    return "Bot is running (Long Polling mode)", 200
 
-    # Игнорируем обычные сообщения
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, lambda u, c: None))
-
-    logger.info("Бот запущен с системой тонов")
+def run_bot():
+    """Запуск Telegram бота в режиме Long Polling"""
+    persistence = PicklePersistence(filepath=os.getenv('PERSISTENCE_FILE', 'bot_data.pickle'))
+    app = Application.builder().token(os.getenv('TELEGRAM_TOKEN')).persistence(persistence).build()
+    
+    # Здесь регистрируйте ваши обработчики команд
+    # app.add_handler(CommandHandler("start", start))
+    
+    logger.info("Бот запущен в режиме Long Polling")
     app.run_polling()
 
 if __name__ == "__main__":
-    main()
+    # Запускаем бота в отдельном потоке
+    threading.Thread(target=run_bot, daemon=True).start()
+    
+    # Запускаем Flask-сервер
+    port = int(os.getenv('PORT', 5000))
+    flask_app.run(host='0.0.0.0', port=port)
