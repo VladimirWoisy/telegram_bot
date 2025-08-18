@@ -5,18 +5,7 @@ from config import TOKEN, PERSISTENCE_FILE
 from handlers import get_handlers
 from flask import Flask, request
 import os
-
-# Добавьте в самое начало
 import threading
-
-def run_flask():
-    port = int(os.getenv('PORT', 10000))
-    flask_app.run(host='0.0.0.0', port=port, debug=False)
-
-if __name__ == "__main__":
-    # Запускаем установку вебхука и Flask в разных потоках
-    threading.Thread(target=set_webhook).start()
-    threading.Thread(target=run_flask).start()
 
 # Настройка логирования
 logging.basicConfig(
@@ -49,12 +38,12 @@ bot_app = setup_bot()
 def webhook():
     """Обработчик вебхука от Telegram"""
     try:
+        logger.info(f"Получен запрос: {request.data}")
         update = Update.de_json(request.get_json(), bot_app.bot)
         bot_app.process_update(update)
-        logger.info("Обработано обновление")
         return "OK", 200
     except Exception as e:
-        logger.error(f"Ошибка обработки вебхука: {e}")
+        logger.error(f"Ошибка обработки вебхука: {str(e)}", exc_info=True)
         return "Error", 500
 
 @flask_app.route('/')
@@ -68,25 +57,31 @@ def set_webhook():
     try:
         bot = Bot(TOKEN)
         webhook_url = f"https://{os.getenv('RENDER_EXTERNAL_URL')}/webhook"
-        logger.info(f"Пытаюсь установить вебхук на {webhook_url}")
+        logger.info(f"Устанавливаю вебхук на {webhook_url}")
         
+        # Удаляем старый вебхук перед установкой
+        bot.delete_webhook()
+        
+        # Устанавливаем новый
         result = bot.set_webhook(webhook_url)
         logger.info(f"Результат установки вебхука: {result}")
         
-        # Дополнительная проверка
+        # Проверяем статус
         webhook_info = bot.get_webhook_info()
-        logger.info(f"Информация о вебхуке: {webhook_info}")
+        logger.info(f"Текущий статус вебхука: {webhook_info}")
         
     except Exception as e:
-        logger.error(f"Ошибка при установке вебхука: {str(e)}", exc_info=True)
+        logger.error(f"Критическая ошибка при установке вебхука: {str(e)}", exc_info=True)
         raise
+
+def run_flask():
+    """Запускает Flask-сервер"""
+    port = int(os.getenv('PORT', 10000))
+    flask_app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
+
 if __name__ == "__main__":
-    # Установка вебхука (только при первом запуске)
+    # Установка вебхука перед запуском сервера
     set_webhook()
     
-    # Запуск Flask-сервера
-    flask_app.run(
-        host='0.0.0.0',
-        port=int(os.getenv('PORT', 5000)),
-        debug=False
-    )
+    # Запуск сервера в основном потоке
+    run_flask()
