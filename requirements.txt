@@ -5,5 +5,4 @@ requests==2.31.0
 
 # Новые зависимости для Webhooks + сервера
 flask==2.3.2
->>>>>>> ab7286f30681d21fb46551bbe4b8c29fa34c2c82
 gunicorn==20.1.0
