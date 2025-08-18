@@ -1,9 +1,9 @@
 import logging
 from telegram.ext import Application, PicklePersistence
 from flask import Flask
-import threading
 import os
 import asyncio
+from threading import Thread
 
 # Настройка логирования
 logging.basicConfig(
@@ -19,29 +19,31 @@ flask_app = Flask(__name__)
 def home():
     return "Bot is running (Long Polling mode)", 200
 
-def run_bot():
-    """Запуск Telegram бота в режиме Long Polling"""
-    # Создаем новый event loop для этого потока
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    
+async def run_bot():
+    """Асинхронный запуск Telegram бота"""
     persistence = PicklePersistence(filepath=os.getenv('PERSISTENCE_FILE', 'bot_data.pickle'))
-    app = Application.builder() \
+    application = Application.builder() \
         .token(os.getenv('TELEGRAM_TOKEN')) \
         .persistence(persistence) \
         .build()
     
-    # Здесь регистрируйте ваши обработчики команд
-    # app.add_handler(CommandHandler("start", start))
+    # Регистрация обработчиков
+    # from telegram.ext import CommandHandler
+    # application.add_handler(CommandHandler("start", start))
     
     logger.info("Бот запущен в режиме Long Polling")
-    loop.run_until_complete(app.run_polling())
+    await application.run_polling()
+
+def bot_thread():
+    """Запуск бота в отдельном потоке с event loop"""
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    loop.run_until_complete(run_bot())
 
 if __name__ == "__main__":
-    # Запускаем бота в отдельном потоке
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
-    bot_thread.start()
+    # Запуск бота в фоновом потоке
+    Thread(target=bot_thread, daemon=True).start()
     
-    # Запускаем Flask-сервер
-    port = int(os.getenv('PORT', 5000))
+    # Запуск Flask-сервера
+    port = int(os.getenv('PORT', 10000))
     flask_app.run(host='0.0.0.0', port=port)
