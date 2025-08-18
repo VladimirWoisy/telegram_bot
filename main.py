@@ -56,12 +56,18 @@ def set_webhook():
     try:
         bot = Bot(TOKEN)
         webhook_url = f"https://{os.getenv('RENDER_EXTERNAL_URL')}/webhook"
+        logger.info(f"Пытаюсь установить вебхук на {webhook_url}")
+        
         result = bot.set_webhook(webhook_url)
-        logger.info(f"Webhook установлен на {webhook_url}. Результат: {result}")
+        logger.info(f"Результат установки вебхука: {result}")
+        
+        # Дополнительная проверка
+        webhook_info = bot.get_webhook_info()
+        logger.info(f"Информация о вебхуке: {webhook_info}")
+        
     except Exception as e:
-        logger.error(f"Ошибка установки вебхука: {e}")
+        logger.error(f"Ошибка при установке вебхука: {str(e)}", exc_info=True)
         raise
-
 if __name__ == "__main__":
     # Установка вебхука (только при первом запуске)
     set_webhook()
