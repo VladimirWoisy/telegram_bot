@@ -3,8 +3,7 @@ from telegram.ext import Application, PicklePersistence
 from flask import Flask
 import os
 import asyncio
-from threading import Thread
-from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import Process
 
 # ===== 1. Настройка логирования =====
 logging.basicConfig(
@@ -21,7 +20,7 @@ def health_check():
     return "🚀 Flask + Telegram Bot is running", 200
 
 # ===== 3. Функции бота =====
-async def run_bot_async():
+async def run_bot():
     """Асинхронный запуск бота"""
     try:
         persistence = PicklePersistence(filepath=os.getenv('PERSISTENCE_FILE', 'bot_data.pickle'))
@@ -30,34 +29,32 @@ async def run_bot_async():
             .persistence(persistence) \
             .build()
         
-        # Здесь регистрируем обработчики:
+        # Регистрация обработчиков
         # from telegram.ext import CommandHandler
         # application.add_handler(CommandHandler("start", start_command))
         
         logger.info("🤖 Telegram Bot запущен в режиме Long Polling")
         await application.run_polling()
     except Exception as e:
-        logger.error(f"❌ Ошибка в боте: {e}")
+        logger.error(f"❌ Ошибка в боте: {str(e)}")
+        raise
 
-def run_bot():
-    """Запуск бота в отдельном event loop"""
+def run_bot_process():
+    """Запуск бота в отдельном процессе"""
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
-    loop.run_until_complete(run_bot_async())
+    loop.run_until_complete(run_bot())
 
 # ===== 4. Запуск приложения =====
 def run_app():
-    # Запуск бота в отдельном потоке
-    bot_thread = Thread(target=run_bot, daemon=True)
-    bot_thread.start()
+    # Запуск бота в отдельном процессе
+    bot_process = Process(target=run_bot_process)
+    bot_process.daemon = True
+    bot_process.start()
     
     # Запуск Flask
     port = int(os.getenv('PORT', 10000))
     flask_app.run(host='0.0.0.0', port=port, use_reloader=False)
 
 if __name__ == "__main__":
-    # Для корректной работы asyncio в потоках
-    executor = ThreadPoolExecutor(max_workers=2)
-    
-    # Запускаем основное приложение
     run_app()
