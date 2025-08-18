@@ -6,6 +6,18 @@ from handlers import get_handlers
 from flask import Flask, request
 import os
 
+# Добавьте в самое начало
+import threading
+
+def run_flask():
+    port = int(os.getenv('PORT', 10000))
+    flask_app.run(host='0.0.0.0', port=port, debug=False)
+
+if __name__ == "__main__":
+    # Запускаем установку вебхука и Flask в разных потоках
+    threading.Thread(target=set_webhook).start()
+    threading.Thread(target=run_flask).start()
+
 # Настройка логирования
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
