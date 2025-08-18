@@ -2,6 +2,8 @@ import logging
 from telegram.ext import Application, MessageHandler, filters, PicklePersistence
 from config import TOKEN, PERSISTENCE_FILE
 from handlers import get_handlers
+from flask import Flask, request
+import os
 
 # Настройка логирования
 logging.basicConfig(
@@ -10,20 +12,53 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def main():
-    """Запуск бота с сохранением настроек"""
+# Инициализация Flask
+flask_app = Flask(__name__)
+
+def setup_bot():
+    """Создаёт экземпляр бота с persistence"""
     persistence = PicklePersistence(filepath=PERSISTENCE_FILE)
     app = Application.builder().token(TOKEN).persistence(persistence).build()
-
+    
     # Регистрация обработчиков
     for handler in get_handlers():
         app.add_handler(handler)
-
+    
     # Игнорируем обычные сообщения
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, lambda u, c: None))
+    
+    return app
 
-    logger.info("Бот запущен с системой тонов")
-    app.run_polling()
+# Глобальный экземпляр бота
+bot_app = setup_bot()
+
+@flask_app.route('/webhook', methods=['POST'])
+def webhook():
+    """Обработчик вебхука от Telegram"""
+    update = Update.de_json(request.get_json(), bot_app.bot)
+    bot_app.process_update(update)
+    return "OK", 200
+
+@flask_app.route('/')
+def health_check():
+    """Для проверки работы сервиса"""
+    return "Bot is running", 200
+
+def set_webhook():
+    """Устанавливает вебхук при запуске"""
+    from telegram import Bot
+    bot = Bot(TOKEN)
+    webhook_url = f"https://{os.getenv('RENDER_EXTERNAL_URL')}/webhook"
+    bot.set_webhook(webhook_url)
+    logger.info(f"Webhook установлен на {webhook_url}")
 
 if __name__ == "__main__":
-    main()
+    # Установка вебхука (только при первом запуске)
+    set_webhook()
+    
+    # Запуск Flask-сервера
+    flask_app.run(
+        host='0.0.0.0',
+        port=int(os.getenv('PORT', 5000)),
+        debug=False
+    )

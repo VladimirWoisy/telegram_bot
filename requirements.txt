@@ -1,4 +1,8 @@
-python-telegram-bot==20.3  # основной фреймворк бота
-openai==1.12.0  # для работы с OpenAI/OpenRouter
-python-dotenv==1.0.0  # загрузка переменных из .env
-requests==2.31.0  # зависимость для openai и PTB
+python-telegram-bot==20.3
+openai==1.12.0
+python-dotenv==1.0.0
+requests==2.31.0
+
+# Новые зависимости для Webhooks + сервера
+flask==2.3.2
+gunicorn==20.1.0
