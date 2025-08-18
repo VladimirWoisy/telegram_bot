@@ -1,1 +1,4 @@
-pyhton main.py
+python-telegram-bot==20.3  # основной фреймворк бота
+openai==1.12.0  # для работы с OpenAI/OpenRouter
+python-dotenv==1.0.0  # загрузка переменных из .env
+requests==2.31.0  # зависимость для openai и PTB
